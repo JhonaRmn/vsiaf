@@ -30,16 +30,21 @@ export class AuthService {
       });
       return of({});
     }
-    return this.http.post(`${this.baseUrl}/auth/login`, credentials).pipe(
-      tap(() =>
-        this._session.set({
-          usuario: credentials.username,
-          backups: 'None',
-          entidad: null,
-          unidad: null,
-        }),
-      ),
-    );
+    return this.http
+      .post(`${this.baseUrl}/auth/login`, {
+        usuario: credentials.username,
+        psw: credentials.password,
+      })
+      .pipe(
+        tap(() =>
+          this._session.set({
+            usuario: credentials.username,
+            backups: 'None',
+            entidad: null,
+            unidad: null,
+          }),
+        ),
+      );
   }
 
   logout(): void {
