@@ -41,7 +41,7 @@ export class RespaldosDialog implements OnInit {
   protected readonly modoCopia = signal<'copiar-a' | 'copiar-de' | null>(null);
   protected readonly rutaCopia = signal<string>('');
   private directoryHandle: any = null;
-  private archivoZipPendiente: File | null = null;
+  private readonly archivoZipPendiente = signal<File | null>(null);
 
   protected readonly etiquetaCopia = computed(() =>
     this.modoCopia() === 'copiar-a' ? 'Destino:' : 'Dir:'
@@ -53,7 +53,7 @@ export class RespaldosDialog implements OnInit {
       return this.rutaCopia().trim().length > 0 && this.seleccionado() !== null;
     }
     if (this.modoCopia() === 'copiar-de') {
-      return this.archivoZipPendiente !== null;
+      return this.archivoZipPendiente() !== null;
     }
     return false;
   });
@@ -127,7 +127,7 @@ export class RespaldosDialog implements OnInit {
     this.modoCopia.set(null);
     this.rutaCopia.set('');
     this.directoryHandle = null;
-    this.archivoZipPendiente = null;
+    this.archivoZipPendiente.set(null);
     const input = this.inputZipExterno()?.nativeElement;
     if (input) input.value = '';
   }
@@ -295,7 +295,7 @@ export class RespaldosDialog implements OnInit {
     this.modoCopia.set('copiar-a');
     this.rutaCopia.set('');
     this.directoryHandle = null;
-    this.archivoZipPendiente = null;
+    this.archivoZipPendiente.set(null);
   }
 
   // --- ACTIVAR BARRA "COPIAR DE ..." (Dir:) ---
@@ -305,7 +305,7 @@ export class RespaldosDialog implements OnInit {
     this.modoCopia.set('copiar-de');
     this.rutaCopia.set('');
     this.directoryHandle = null;
-    this.archivoZipPendiente = null;
+    this.archivoZipPendiente.set(null);
   }
 
   // --- BOTÓN "..." DE LA BARRA ---
@@ -348,13 +348,13 @@ export class RespaldosDialog implements OnInit {
 
     if (yaExiste) {
       input.value = '';
-      this.archivoZipPendiente = null;
+      this.archivoZipPendiente.set(null);
       this.rutaCopia.set('');
       this.mostrarAvisoFoxPro(`YA EXISTE OTRO ARCHIVO CON EL NOMBRE: ${nombreBase}`);
       return;
     }
 
-    this.archivoZipPendiente = file;
+    this.archivoZipPendiente.set(file);
     this.rutaCopia.set(`C:\\${file.name}`);
   }
 
@@ -414,8 +414,8 @@ export class RespaldosDialog implements OnInit {
       return;
     }
 
-    if (this.modoCopia() === 'copiar-de' && this.archivoZipPendiente) {
-      const file = this.archivoZipPendiente;
+    const file = this.archivoZipPendiente();
+    if (this.modoCopia() === 'copiar-de' && file) {
       this.cargando.set(true);
       this.respaldoService.copiarDe(file).subscribe({
         next: (resp) => {
