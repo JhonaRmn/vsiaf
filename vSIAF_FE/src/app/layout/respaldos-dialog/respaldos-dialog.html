@@ -96,23 +96,48 @@
         </div>
       </div>
 
-      <div style="margin-top: 8px; display: flex; justify-content: space-between; font-size: 11px; color: #b8d4f5;">
-        <span><strong>Destino:</strong> {{ destinoCopia() || 'No seleccionado' }}</span>
-        <span><strong>Backup activo:</strong> {{ respaldoActivo() }}</span>
-      </div>
+      <!-- BARRA DINAMICA DESTINO / DIR (Copiar a ... / Copiar de ...) -->
+      @if (modoCopia()) {
+        <div class="vsiaf-path-bar">
+          <label class="vsiaf-path-label">{{ etiquetaCopia() }}</label>
+
+          <input
+            type="text"
+            class="vsiaf-input vsiaf-path-input"
+            [value]="rutaCopia()"
+            readonly />
+
+          <button
+            type="button"
+            class="vsiaf-btn-dots"
+            [disabled]="cargando()"
+            (click)="abrirExplorador()"
+            title="Seleccionar ruta o archivo">
+            ...
+          </button>
+
+          <button
+            type="button"
+            class="vsiaf-btn vsiaf-btn-copiar"
+            [disabled]="!puedeEjecutarCopia()"
+            (click)="ejecutarCopia()">
+            copiar
+          </button>
+        </div>
+      }
 
       <input
-        #fileInput
+        #inputZipExterno
         type="file"
-        accept=".zip,.dbf,.ZIP,.DBF"
+        accept=".zip,.ZIP"
         style="display: none"
         (change)="onArchivoExternoSeleccionado($event)" />
 
       <div class="vsiaf-footer-box">
         <button type="button" class="vsiaf-btn" [disabled]="cargando()" (click)="iniciarRespaldar()">Respaldar</button>
         <button type="button" class="vsiaf-btn" [disabled]="!seleccionado() || cargando() || modoCrear()" (click)="iniciarRestaurar()">Restaurar</button>
-        <button type="button" class="vsiaf-btn" [disabled]="!seleccionado() || cargando() || modoCrear()" (click)="onCopiarA()">Copiar a ...</button>
-        <button type="button" class="vsiaf-btn" [disabled]="cargando() || modoCrear()" (click)="fileInput.click()">Copiar de ...</button>
+        <button type="button" class="vsiaf-btn" [disabled]="!seleccionado() || cargando() || modoCrear()" (click)="iniciarCopiarA()">Copiar a ...</button>
+        <button type="button" class="vsiaf-btn" [disabled]="cargando() || modoCrear()" (click)="iniciarCopiarDe()">Copiar de ...</button>
         <button type="button" class="vsiaf-btn" [disabled]="!seleccionado() || cargando() || modoCrear()" (click)="iniciarBorrar()">Borrar</button>
         <button type="button" class="vsiaf-btn" (click)="onSalir()">Salir</button>
       </div>

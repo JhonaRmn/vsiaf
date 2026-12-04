@@ -307,3 +307,50 @@
   letter-spacing: 0.2px;
   pointer-events: none;
 }
+.vsiaf-path-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  margin-bottom: 4px;
+}
+
+.vsiaf-path-label {
+  color: #004a99;
+  font-weight: 700;
+  font-size: 12px;
+  min-width: 52px;
+}
+
+.vsiaf-path-input {
+  flex: 1;
+  height: 24px;
+  background-color: #ffffff;
+  color: #000000;
+}
+
+.vsiaf-btn-dots {
+  width: 28px;
+  height: 24px;
+  background: #f0f0f0;
+  border: 1px solid #707070;
+  border-radius: 2px;
+  font-weight: bold;
+  color: #000000;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background: #e2e8f0;
+  }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+}
+
+.vsiaf-btn-copiar {
+  min-width: 78px;
+  height: 24px;
+  text-transform: lowercase;
+}

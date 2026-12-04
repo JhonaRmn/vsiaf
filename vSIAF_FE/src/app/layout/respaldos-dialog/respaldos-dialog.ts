@@ -30,12 +30,33 @@ export class RespaldosDialog implements OnInit {
   readonly closed = output<void>();
   private readonly inputArchivo = viewChild<ElementRef<HTMLInputElement>>('inputArchivo');
   private readonly textareaDescripcion = viewChild<ElementRef<HTMLTextAreaElement>>('textareaDescripcion');
+  private readonly inputZipExterno = viewChild<ElementRef<HTMLInputElement>>('inputZipExterno');
 
   protected readonly respaldos = signal<RespaldoItem[]>([]);
   protected readonly seleccionado = signal<RespaldoItem | null>(null);
   protected readonly respaldoActivo = signal<string>('Ninguno');
-  protected readonly destinoCopia = signal<string>('');
   protected readonly cargando = signal<boolean>(false);
+
+  // --- ESTADOS DE LA BARRA DESTINO / DIR ---
+  protected readonly modoCopia = signal<'copiar-a' | 'copiar-de' | null>(null);
+  protected readonly rutaCopia = signal<string>('');
+  private directoryHandle: any = null;
+  private archivoZipPendiente: File | null = null;
+
+  protected readonly etiquetaCopia = computed(() =>
+    this.modoCopia() === 'copiar-a' ? 'Destino:' : 'Dir:'
+  );
+
+  protected readonly puedeEjecutarCopia = computed(() => {
+    if (this.cargando()) return false;
+    if (this.modoCopia() === 'copiar-a') {
+      return this.rutaCopia().trim().length > 0 && this.seleccionado() !== null;
+    }
+    if (this.modoCopia() === 'copiar-de') {
+      return this.archivoZipPendiente !== null;
+    }
+    return false;
+  });
 
   protected readonly modoCrear = signal<boolean>(false);
   protected readonly nuevoArchivo = signal<string>('');
@@ -102,6 +123,15 @@ export class RespaldosDialog implements OnInit {
     this.enfocarInputArchivo(true);
   }
 
+  private limpiarBarraCopia(): void {
+    this.modoCopia.set(null);
+    this.rutaCopia.set('');
+    this.directoryHandle = null;
+    this.archivoZipPendiente = null;
+    const input = this.inputZipExterno()?.nativeElement;
+    if (input) input.value = '';
+  }
+
   private mapDtoToItem(dto: RespaldoDto): RespaldoItem {
     return {
       id: dto.id,
@@ -146,6 +176,7 @@ export class RespaldosDialog implements OnInit {
   }
 
   protected iniciarRespaldar(): void {
+    this.limpiarBarraCopia();
     if (this.modoCrear()) {
       this.guardarRespaldo();
       return;
@@ -244,6 +275,7 @@ export class RespaldosDialog implements OnInit {
 
   // --- RESTAURAR ---
   protected iniciarRestaurar(): void {
+    this.limpiarBarraCopia();
     const actual = this.seleccionado();
     if (!actual) return;
 
@@ -255,42 +287,55 @@ export class RespaldosDialog implements OnInit {
     });
   }
 
-  // --- COPIAR A ... ---
-  protected onCopiarA(): void {
-    const actual = this.seleccionado();
-    if (!actual) return;
-
-    this.cargando.set(true);
-    this.respaldoService.copiarA(actual.id).subscribe({
-      next: (blob) => {
-        this.cargando.set(false);
-        const nombreArchivo = `${actual.archivo}.ZIP`;
-        const url = window.URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = nombreArchivo;
-        link.click();
-        window.URL.revokeObjectURL(url);
-
-        this.destinoCopia.set(`Carpeta Descargas / ${nombreArchivo}`);
-        this.popup.set({
-          titulo: 'COPIAR A DESTINO EXTERNO',
-          texto: `Respaldo ${nombreArchivo} exportado correctamente (incluye BACKUPS.DBF).`,
-          tipo: 'info',
-        });
-      },
-      error: () => {
-        this.cargando.set(false);
-        this.popup.set({
-          titulo: 'ERROR VSIAF',
-          texto: 'No se pudo generar la copia externa del respaldo.',
-          tipo: 'error',
-        });
-      },
-    });
+  // --- ACTIVAR BARRA "COPIAR A ..." (Destino:) ---
+  protected iniciarCopiarA(): void {
+    if (!this.seleccionado()) return;
+    this.modoCrear.set(false);
+    this.avisoFoxPro.set(null);
+    this.modoCopia.set('copiar-a');
+    this.rutaCopia.set('');
+    this.directoryHandle = null;
+    this.archivoZipPendiente = null;
   }
 
-  // --- COPIAR DE ... ---
+  // --- ACTIVAR BARRA "COPIAR DE ..." (Dir:) ---
+  protected iniciarCopiarDe(): void {
+    this.modoCrear.set(false);
+    this.avisoFoxPro.set(null);
+    this.modoCopia.set('copiar-de');
+    this.rutaCopia.set('');
+    this.directoryHandle = null;
+    this.archivoZipPendiente = null;
+  }
+
+  // --- BOTÓN "..." DE LA BARRA ---
+  protected async abrirExplorador(): Promise<void> {
+    if (this.modoCopia() === 'copiar-a') {
+      try {
+        if ('showDirectoryPicker' in window) {
+          this.directoryHandle = await (window as any).showDirectoryPicker({
+            mode: 'readwrite',
+          });
+          this.rutaCopia.set(`C:\\${this.directoryHandle.name}\\`);
+        } else {
+          this.rutaCopia.set('C:\\Descargas\\');
+        }
+      } catch {
+        // Usuario canceló la ventana de selección de directorio
+      }
+      return;
+    }
+
+    if (this.modoCopia() === 'copiar-de') {
+      const input = this.inputZipExterno()?.nativeElement;
+      if (input) {
+        input.value = '';
+        input.click();
+      }
+    }
+  }
+
+  // --- SELECCIÓN DE ARCHIVO *.ZIP EN "COPIAR DE ..." ---
   protected onArchivoExternoSeleccionado(event: Event): void {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
@@ -303,37 +348,103 @@ export class RespaldosDialog implements OnInit {
 
     if (yaExiste) {
       input.value = '';
+      this.archivoZipPendiente = null;
+      this.rutaCopia.set('');
       this.mostrarAvisoFoxPro(`YA EXISTE OTRO ARCHIVO CON EL NOMBRE: ${nombreBase}`);
       return;
     }
 
-    this.cargando.set(true);
-    this.respaldoService.copiarDe(file).subscribe({
-      next: (resp) => {
-        this.cargando.set(false);
-        input.value = '';
-        this.popup.set({
-          titulo: 'COPIAR DE ORIGEN EXTERNO',
-          texto: resp.mensaje,
-          tipo: 'info',
-        });
-        this.cargarRespaldos(resp.respaldo.id);
-      },
-      error: (err: HttpErrorResponse) => {
-        this.cargando.set(false);
-        input.value = '';
-        const msg = err.error?.message || 'Error al importar el respaldo externo.';
-        this.popup.set({
-          titulo: 'VALIDACION VSIAF',
-          texto: msg,
-          tipo: 'error',
-        });
-      },
-    });
+    this.archivoZipPendiente = file;
+    this.rutaCopia.set(`C:\\${file.name}`);
+  }
+
+  // --- BOTÓN "copiar" DE LA BARRA ---
+  protected ejecutarCopia(): void {
+    if (!this.puedeEjecutarCopia()) return;
+
+    if (this.modoCopia() === 'copiar-a') {
+      const actual = this.seleccionado();
+      if (!actual) return;
+
+      this.cargando.set(true);
+      this.respaldoService.copiarA(actual.id).subscribe({
+        next: async (blob) => {
+          const nombreArchivo = `${actual.archivo}.ZIP`;
+          try {
+            if (this.directoryHandle) {
+              const fileHandle = await this.directoryHandle.getFileHandle(nombreArchivo, { create: true });
+              const writable = await fileHandle.createWritable();
+              await writable.write(blob);
+              await writable.close();
+            } else {
+              const url = window.URL.createObjectURL(blob);
+              const link = document.createElement('a');
+              link.href = url;
+              link.download = nombreArchivo;
+              link.click();
+              window.URL.revokeObjectURL(url);
+            }
+
+            const rutaMostrada = this.rutaCopia();
+            this.cargando.set(false);
+            this.limpiarBarraCopia();
+            this.popup.set({
+              titulo: 'COPIAR A DESTINO EXTERNO',
+              texto: `Respaldo ${nombreArchivo} exportado correctamente en ${rutaMostrada} (incluye BACKUPS.DBF).`,
+              tipo: 'info',
+            });
+          } catch {
+            this.cargando.set(false);
+            this.popup.set({
+              titulo: 'ERROR VSIAF',
+              texto: 'No se pudo escribir el archivo en el directorio seleccionado.',
+              tipo: 'error',
+            });
+          }
+        },
+        error: () => {
+          this.cargando.set(false);
+          this.popup.set({
+            titulo: 'ERROR VSIAF',
+            texto: 'No se pudo generar la copia externa del respaldo.',
+            tipo: 'error',
+          });
+        },
+      });
+      return;
+    }
+
+    if (this.modoCopia() === 'copiar-de' && this.archivoZipPendiente) {
+      const file = this.archivoZipPendiente;
+      this.cargando.set(true);
+      this.respaldoService.copiarDe(file).subscribe({
+        next: (resp) => {
+          this.cargando.set(false);
+          this.limpiarBarraCopia();
+          this.popup.set({
+            titulo: 'COPIAR DE ORIGEN EXTERNO',
+            texto: resp.mensaje,
+            tipo: 'info',
+          });
+          this.cargarRespaldos(resp.respaldo.id);
+        },
+        error: (err: HttpErrorResponse) => {
+          this.cargando.set(false);
+          this.limpiarBarraCopia();
+          const msg = err.error?.message || 'Error al importar el respaldo externo.';
+          this.popup.set({
+            titulo: 'VALIDACION VSIAF',
+            texto: msg,
+            tipo: 'error',
+          });
+        },
+      });
+    }
   }
 
   // --- BORRAR ---
   protected iniciarBorrar(): void {
+    this.limpiarBarraCopia();
     const actual = this.seleccionado();
     if (!actual) return;
 
@@ -419,6 +530,7 @@ export class RespaldosDialog implements OnInit {
 
   protected onSalir(): void {
     this.avisoFoxPro.set(null);
+    this.limpiarBarraCopia();
     this.closed.emit();
   }
 }
