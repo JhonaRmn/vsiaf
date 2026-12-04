@@ -1,0 +1,150 @@
+<div class="vsiaf-overlay" (keydown.escape)="modoCrear() && cancelarRespaldar()">
+  @if (avisoFoxPro()) {
+    <div class="foxpro-wait-window">
+      {{ avisoFoxPro() }}
+    </div>
+  }
+
+  <div class="vsiaf-window">
+    <div class="vsiaf-titlebar">
+      <span>COPIAS DE SEGURIDAD VSIAF</span>
+      <button type="button" class="btn-close-x" (click)="onSalir()">X</button>
+    </div>
+
+    <div class="vsiaf-banner">
+      ADMINISTRACION DE BACKUPS
+    </div>
+
+    <div class="vsiaf-body">
+      <div class="vsiaf-grid">
+        <div class="col-left">
+          <label class="vsiaf-label">RESPALDOS REALIZADOS:</label>
+          <div class="vsiaf-listbox">
+            @if (respaldos().length === 0) {
+              <div class="empty-text">{{ cargando() ? '[CARGANDO...]' : '[VACIO...]' }}</div>
+            } @else {
+              @for (item of respaldos(); track item.id) {
+                <div
+                  class="list-item"
+                  [class.active]="!modoCrear() && seleccionado()?.id === item.id"
+                  (click)="seleccionarRespaldo(item)">
+                  {{ item.archivo }}
+                </div>
+              }
+            }
+          </div>
+        </div>
+
+        <div class="col-right">
+          <label class="vsiaf-label center">
+            {{ modoCrear() ? 'NUEVO ARCHIVO DE RESPALDO' : 'DESCRIPCION DE LOS ARCHIVOS DE RESPALDO' }}
+          </label>
+          <div class="vsiaf-groupbox">
+            <div class="meta-table">
+              <div class="meta-cell">
+                <span class="meta-title">ARCHIVO</span>
+                @if (modoCrear()) {
+                  <input
+                    #inputArchivo
+                    type="text"
+                    class="vsiaf-input"
+                    maxlength="8"
+                    [value]="nuevoArchivo()"
+                    (input)="nuevoArchivo.set($any($event.target).value)"
+                    (blur)="verificarPrefijoArchivo()"
+                    (keydown.enter)="alPresionarEnterArchivo()" />
+                } @else {
+                  <span class="meta-value right">{{ seleccionado()?.archivo || '.zip' }}</span>
+                }
+              </div>
+
+              <div class="meta-cell">
+                <span class="meta-title center">DIA</span>
+                <span class="meta-value">{{ modoCrear() ? 'HOY' : (seleccionado()?.dia || '/  /') }}</span>
+              </div>
+
+              <div class="meta-cell">
+                <span class="meta-title">HORA</span>
+                <span class="meta-value">{{ modoCrear() ? 'AUTO' : (seleccionado()?.hora || '') }}</span>
+              </div>
+
+              <div class="meta-cell">
+                <span class="meta-title">USUARIO</span>
+                <span class="meta-value">{{ modoCrear() ? nuevoUsuario() : (seleccionado()?.usuario || '') }}</span>
+              </div>
+            </div>
+
+            <label class="vsiaf-label mt-10">DESCRIPCION</label>
+            @if (modoCrear()) {
+              <div (click)="!archivoValido() && verificarPrefijoArchivo()">
+                <textarea
+                  #textareaDescripcion
+                  class="vsiaf-textarea"
+                  [disabled]="!archivoValido()"
+                  [value]="nuevaDescripcion()"
+                  (focus)="alEntrarDescripcion()"
+                  (keydown.enter)="alPresionarEnterDescripcion($event)"
+                  (input)="nuevaDescripcion.set($any($event.target).value)"></textarea>
+              </div>
+            } @else {
+              <textarea
+                class="vsiaf-textarea"
+                readonly
+                [value]="descripcionSeleccionada()"></textarea>
+            }
+          </div>
+        </div>
+      </div>
+
+      <div style="margin-top: 8px; display: flex; justify-content: space-between; font-size: 11px; color: #b8d4f5;">
+        <span><strong>Destino:</strong> {{ destinoCopia() || 'No seleccionado' }}</span>
+        <span><strong>Backup activo:</strong> {{ respaldoActivo() }}</span>
+      </div>
+
+      <input
+        #fileInput
+        type="file"
+        accept=".zip,.dbf,.ZIP,.DBF"
+        style="display: none"
+        (change)="onArchivoExternoSeleccionado($event)" />
+
+      <div class="vsiaf-footer-box">
+        <button type="button" class="vsiaf-btn" [disabled]="cargando()" (click)="iniciarRespaldar()">Respaldar</button>
+        <button type="button" class="vsiaf-btn" [disabled]="!seleccionado() || cargando() || modoCrear()" (click)="iniciarRestaurar()">Restaurar</button>
+        <button type="button" class="vsiaf-btn" [disabled]="!seleccionado() || cargando() || modoCrear()" (click)="onCopiarA()">Copiar a ...</button>
+        <button type="button" class="vsiaf-btn" [disabled]="cargando() || modoCrear()" (click)="fileInput.click()">Copiar de ...</button>
+        <button type="button" class="vsiaf-btn" [disabled]="!seleccionado() || cargando() || modoCrear()" (click)="iniciarBorrar()">Borrar</button>
+        <button type="button" class="vsiaf-btn" (click)="onSalir()">Salir</button>
+      </div>
+    </div>
+  </div>
+
+  @if (popup(); as p) {
+    <div class="vsiaf-modal-backdrop">
+      <div class="vsiaf-modal-box">
+        <div class="vsiaf-titlebar">
+          <span>{{ p.titulo }}</span>
+          @if (p.tipo !== 'confirm') {
+            <button type="button" class="btn-close-x" (click)="cerrarPopup()">X</button>
+          }
+        </div>
+        <div class="vsiaf-modal-content">
+          <div class="vsiaf-modal-row">
+            <span class="vsiaf-modal-icon" [class.error]="p.tipo === 'error'" [class.confirm]="p.tipo === 'confirm'">
+              {{ p.tipo === 'confirm' ? '?' : p.tipo === 'error' ? '!' : 'i' }}
+            </span>
+            <p class="vsiaf-modal-text">{{ p.texto }}</p>
+          </div>
+          <div class="vsiaf-modal-actions">
+            @if (p.tipo === 'confirm') {
+              <button type="button" class="vsiaf-btn" (click)="responderConfirmacion(true)">Sí</button>
+              <button type="button" class="vsiaf-btn" (click)="responderConfirmacion(false)">No</button>
+            } @else {
+              <button type="button" class="vsiaf-btn" (click)="cerrarPopup()">Aceptar</button>
+            }
+          </div>
+        </div>
+      </div>
+    </div>
+  }
+</div>
