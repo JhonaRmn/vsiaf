@@ -68,6 +68,7 @@
 
 .vsiaf-main-panel {
   flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 5px;
@@ -92,6 +93,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
+  min-width: 0;
 
   &.full { width: 100%; }
   &.align-top { align-items: flex-start; }
@@ -117,6 +119,8 @@ textarea {
   height: 21px;
   padding: 1px 5px;
   box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
 
   &:disabled {
     background: #d8e6f8 !important;
@@ -132,7 +136,7 @@ textarea {
   padding: 3px 5px;
 }
 
-.flex-1 { flex: 1; }
+.flex-1 { flex: 1; min-width: 0; }
 .w-32 { width: 32px; }
 .w-36 { width: 36px; }
 .w-45 { width: 46px; }
@@ -159,6 +163,7 @@ textarea {
 
 .left-stack {
   flex: 1.45;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -211,14 +216,28 @@ textarea {
 
 .left-obs-col {
   flex: 1.35;
+  min-width: 0;
   display: flex;
   flex-direction: column;
 }
 
 .right-financiador {
   width: 285px;
+  min-width: 0;
   display: flex;
   flex-direction: column;
+
+  .field-inline {
+    width: 100%;
+  }
+
+  select,
+  input {
+    width: 0;
+    flex: 1;
+    min-width: 0;
+    text-overflow: ellipsis;
+  }
 }
 
 .costos-row {
