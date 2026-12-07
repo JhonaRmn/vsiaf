@@ -1,0 +1,666 @@
+<div
+  class="vsiaf-desktop-window"
+  [style.left.px]="posX()"
+  [style.top.px]="posY()"
+  (click)="toastFoxPro.set('')"
+>
+  <!-- Aviso flotante FoxPro -->
+  @if (toastFoxPro()) {
+    <div
+      class="foxpro-wait-window"
+      [class.left]="toastPosicion() === 'left'"
+      (click)="toastFoxPro.set('')"
+    >
+      {{ toastFoxPro() }}
+    </div>
+  }
+
+  <!-- Barra superior arrastrable -->
+  <div class="window-titlebar" (mousedown)="iniciarArrastre($event, 'principal')">
+    <span>ADMINISTRACION DE ACTIVOS FIJOS</span>
+  </div>
+
+  <!-- Sub-encabezado institucional azul degradado -->
+  <header class="vsiaf-subbanner">
+    <div class="unidad-row">
+      <span>UNIDAD: {{ unidadActiva()?.codigo || 'SIS' }}</span>
+      <span>{{ unidadActiva()?.nombre || 'CARRERA DE INGENIERIA DE SISTEMAS' }}</span>
+    </div>
+    <h1>ACTIVOS FIJOS</h1>
+  </header>
+
+  @if (mensajeError()) {
+    <div class="vsiaf-error-bar">{{ mensajeError() }}</div>
+  }
+
+  <div class="vsiaf-body">
+    <!-- Columna izquierda: Formulario -->
+    <form class="vsiaf-main-panel" (focusin)="onFormFocusIn($event)">
+      <!-- Bloque 1: Código, Incorporación, UFV -->
+      <fieldset class="vsiaf-group">
+        <div class="top-line">
+          <div class="field-inline">
+            <label>CODIGO:</label>
+            <input
+              #codigoInput
+              class="w-150"
+              [(ngModel)]="ficha().codigo"
+              name="codigo"
+              [disabled]="esSoloLectura() || esEdicion()"
+            />
+          </div>
+
+          <div class="field-inline">
+            <label>INCORPORACION:</label>
+            @if (esSoloLectura() || esEdicionAprobado()) {
+              <input class="w-32 center" [value]="ficha().dia | number:'2.0-0'" disabled />
+              <input class="w-32 center" [value]="ficha().mes | number:'2.0-0'" disabled />
+              <input class="w-52 center" [value]="ficha().ano ? ficha().ano : '0000'" disabled />
+            } @else {
+              <input class="w-32 center" type="number" [(ngModel)]="ficha().dia" name="dia" />
+              <input class="w-32 center" type="number" [(ngModel)]="ficha().mes" name="mes" />
+              <input class="w-52 center" type="number" [(ngModel)]="ficha().ano" name="ano" />
+            }
+          </div>
+
+          <div class="field-inline">
+            <label>INDICE UFV:</label>
+            <input class="w-78 right" [value]="calculos().ufvHoy | number:'1.5-5'" disabled />
+          </div>
+        </div>
+
+        <div class="top-line mt-4">
+          <div class="field-inline">
+            <label>CODIGO ADI:</label>
+            <input class="w-150" [(ngModel)]="ficha().codigoSec" name="codigoSec" [disabled]="esSoloLectura()" />
+          </div>
+        </div>
+      </fieldset>
+
+      <!-- Bloque 2: Datos generales y valores -->
+      <fieldset class="vsiaf-group">
+        <div class="field-inline full">
+          <label>DESCRIPCION:</label>
+          <input class="flex-1" [(ngModel)]="ficha().descrip" name="descrip" [disabled]="esSoloLectura()" />
+        </div>
+
+        <div class="middle-grid">
+          <!-- Columna izquierda -->
+          <div class="left-stack">
+            <div class="field-inline">
+              <label>GRUPO:</label>
+              <select class="flex-1" [ngModel]="ficha().grupoId" (ngModelChange)="onGrupoChange($event)" name="grupoId" [disabled]="esSoloLectura() || esEdicionAprobado()">
+                <option [ngValue]="0"></option>
+                @for (g of grupos(); track g.id) {
+                  <option [ngValue]="g.id">{{ g.nombre || g.descrip }}</option>
+                }
+              </select>
+            </div>
+
+            <div class="field-inline">
+              <label>AUXILIAR:</label>
+              <select class="flex-1" [(ngModel)]="ficha().auxiliarId" name="auxiliarId" [disabled]="esSoloLectura() || esEdicionAprobado()">
+                <option [ngValue]="0"></option>
+                @for (a of auxiliares(); track a.id) {
+                  <option [ngValue]="a.id">{{ $any(a).nomAux || a.nombre || a.descrip }}</option>
+                }
+              </select>
+            </div>
+
+            <div class="field-inline">
+              <label>OFICINA:</label>
+              <select class="flex-1" [ngModel]="ficha().oficinaId" (ngModelChange)="onOficinaChange($event)" name="oficinaId" [disabled]="esSoloLectura() || esEdicionAprobado()">
+                <option [ngValue]="0"></option>
+                @for (o of oficinas(); track o.id) {
+                  <option [ngValue]="o.id">{{ $any(o).nomOfic || o.nombre || o.descrip }}</option>
+                }
+              </select>
+            </div>
+
+            <div class="field-inline">
+              <label>RESPONSABLE:</label>
+              <select class="flex-1" [(ngModel)]="ficha().responsableId" (ngModelChange)="actualizarCargo()" name="responsableId" [disabled]="esSoloLectura() || esEdicionAprobado()">
+                <option [ngValue]="0"></option>
+                @for (r of responsables(); track r.id) {
+                  <option [ngValue]="r.id">{{ $any(r).nomResp || r.nombre }}</option>
+                }
+              </select>
+            </div>
+          </div>
+
+          <!-- Columna derecha (Checks y Estado Elaborado/Aprobado) -->
+          <div class="right-status">
+            <div class="checks-row">
+              <label class="chk-label"><input type="checkbox" [checked]="calculos().depreciar" disabled /> DEPRECIAR</label>
+              <label class="chk-label"><input type="checkbox" [checked]="calculos().actualizar" disabled /> ACTUALIZAR</label>
+            </div>
+            <div class="estado-big" [class.aprobado]="estaAprobado()">
+              {{ estaAprobado() ? 'APROBADO' : 'ELABORADO' }}
+            </div>
+          </div>
+        </div>
+
+        <div class="field-inline full mt-4">
+          <label>CARGO:</label>
+          <input class="flex-1" [value]="calculos().cargo" disabled />
+        </div>
+
+        <div class="split-row mt-4 align-top">
+          <!-- Columna izquierda: Estado Activo + Observaciones -->
+          <div class="left-obs-col">
+            <div class="field-inline">
+              <label>ESTADO ACTIVO:</label>
+              <select class="flex-1" [(ngModel)]="ficha().estadoId" name="estadoId" [disabled]="esSoloLectura()">
+                <option [ngValue]="0"></option>
+                @for (e of estados(); track e.id) {
+                  <option [ngValue]="e.id">{{ $any(e).nomEstado || e.nombre || e.descrip }}</option>
+                }
+              </select>
+            </div>
+
+            <div class="field-inline align-top mt-4">
+              <label>OBSERVACIONES:</label>
+              <textarea class="flex-1" [(ngModel)]="ficha().observ" name="observ" rows="2" [disabled]="esSoloLectura()"></textarea>
+            </div>
+          </div>
+
+          <!-- Columna derecha: ID Bien, Org. Financiador y Nro Convenio apilados -->
+          <div class="right-financiador">
+            <div class="field-inline">
+              <label class="w-115">ID BIEN:</label>
+              <input class="flex-1" [(ngModel)]="ficha().codRube" name="codRube" [disabled]="esSoloLectura()" />
+            </div>
+
+            <div class="field-inline mt-4">
+              <label class="w-115">ORG.FINANCIADOR:</label>
+              <select class="flex-1" [(ngModel)]="ficha().organismoFinId" name="organismoFinId" [disabled]="esSoloLectura()">
+                <option [ngValue]="0"></option>
+                @for (org of organismos(); track org.id) {
+                  <option [ngValue]="org.id">
+                    {{ ficha().organismoFinId == org.id ? org.codigo : (org.codigo + ' | ' + ($any(org).descripcion || org.nombre)) }}
+                  </option>
+                }
+              </select>
+            </div>
+
+            <div class="field-inline mt-4">
+              <label class="w-115">NRO CONVENIO:</label>
+              <input class="flex-1" [(ngModel)]="ficha().nroConv" name="nroConv" [disabled]="esSoloLectura()" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Fila de costos -->
+        <div class="costos-row mt-6">
+          <div class="cost-box">
+            <label>COSTO INICIAL</label>
+            <input
+              class="right"
+              type="text"
+              [ngModel]="costoTexto()"
+              (ngModelChange)="onCostoInput($event)"
+              (blur)="onCostoBlur()"
+              name="costo"
+              [disabled]="esSoloLectura() || esEdicionAprobado()"
+            />
+          </div>
+          <div class="cost-box">
+            <label>DEP ACU INICIAL</label>
+            <input class="right" [value]="ficha().depacu | number:'1.2-2'" disabled />
+          </div>
+          <div class="cost-box">
+            <label>FACTOR ACTUAL</label>
+            <input class="right" [value]="calculos().factorActual | number:'1.6-6'" disabled />
+          </div>
+          <div class="field-inline ml-auto">
+            <label>VALOR ACTUAL:</label>
+            <input class="w-120 right" [value]="calculos().valorActual | number:'1.2-2'" disabled />
+          </div>
+        </div>
+      </fieldset>
+
+      <!-- Bloque 3: Vida útil, Depreciación y Calculados A -->
+      <fieldset class="vsiaf-group no-pad-bottom">
+        <div class="dep-grid">
+          <div class="dep-left">
+            <div class="vida-line">
+              <div class="vida-group">
+                <div class="cost-box">
+                  <label>VIDA</label>
+                  <input class="w-45 right" [value]="ficha().vidaUtil | number:'1.1-1'" disabled />
+                </div>
+                <span class="unit-lbl">Años</span>
+                <input class="w-36 right" [value]="calculos().diasVida" disabled />
+                <span class="unit-lbl">dias</span>
+              </div>
+
+              <div class="cost-box">
+                <label>% DEPRECIA.</label>
+                <input class="w-52 right" [value]="calculos().porcDeprecia | number:'1.2-2'" disabled />
+              </div>
+
+              <div class="cost-box">
+                <label>DEP.GESTION</label>
+                <input class="w-85 right" [value]="calculos().depGestion | number:'1.2-2'" disabled />
+              </div>
+            </div>
+          </div>
+
+          <div class="dep-right">
+            <div class="field-inline">
+              <label class="w-115">DEP.ACUMULADA:</label>
+              <input class="flex-1 right" [value]="calculos().depAcumulada | number:'1.2-2'" disabled />
+            </div>
+            <div class="field-inline mt-4">
+              <label class="w-115">VALOR NETO:</label>
+              <input class="flex-1 right" [value]="calculos().valorNeto | number:'1.2-2'" disabled />
+            </div>
+          </div>
+        </div>
+
+        <div class="calculados-bar">
+          <div class="calc-cell">
+            <label>CALCULADOS A:</label>
+          </div>
+          <div class="calc-cell">
+            <span class="mini-lbl">DIA</span>
+            <input class="w-32 center" [value]="calculos().calcDia | number:'2.0-0'" disabled />
+          </div>
+          <div class="calc-cell">
+            <span class="mini-lbl">MES</span>
+            <input class="w-32 center" [value]="calculos().calcMes | number:'2.0-0'" disabled />
+            <input class="w-95 center mes-txt" [value]="nombreMesCalculo()" disabled />
+          </div>
+          <div class="calc-cell">
+            <span class="mini-lbl">AÑO</span>
+            <input class="w-48 center" [value]="calculos().calcAno" disabled />
+          </div>
+          <div class="calc-cell">
+            <span class="mini-lbl">UFV:</span>
+            <input class="w-68 right" [value]="calculos().ufvCalculo | number:'1.5-5'" disabled />
+          </div>
+          <div class="calc-cell flex-1 center-cell">
+            <button type="button" class="btn-hoy" (click)="establecerHoy()" [disabled]="!esSoloLectura()">Hoy</button>
+          </div>
+        </div>
+      </fieldset>
+
+      <!-- Barra inferior de navegación -->
+      <footer class="vsiaf-bottom-bar">
+        <div class="nav-group">
+          <button type="button" class="btn-classic" (click)="irPrimero()" [disabled]="!esSoloLectura() || !puedeAnterior()">Primero</button>
+          <button type="button" class="btn-classic" (click)="irAnterior()" [disabled]="!esSoloLectura() || !puedeAnterior()">Anterior</button>
+          <button type="button" class="btn-classic" (click)="irSiguiente()" [disabled]="!esSoloLectura() || !puedeSiguiente()">Siguiente</button>
+          <button type="button" class="btn-classic" (click)="irUltimo()" [disabled]="!esSoloLectura() || !puedeSiguiente()">Ultimo</button>
+        </div>
+        <div class="aprobar-box">
+          <button type="button" class="btn-classic btn-aprobar" (click)="aprobar()" [disabled]="!esSoloLectura() || !ficha().id || estaAprobado()">
+            Aprobar
+          </button>
+        </div>
+      </footer>
+    </form>
+
+    <!-- Columna derecha: Botonera vertical VSIAF -->
+    <aside class="vsiaf-toolbar">
+      <div class="toolbar-top">
+        @if (esSoloLectura()) {
+          <button type="button" class="tool-btn" (click)="nuevo()">
+            <span class="ico">📄</span>
+            <span>Nuevo</span>
+          </button>
+        } @else {
+          <button type="button" class="tool-btn save" (click)="$event.stopPropagation(); guardar()">
+            <span class="ico">💾</span>
+            <span>Guardar</span>
+          </button>
+        }
+
+        <button type="button" class="tool-btn" (click)="$event.stopPropagation(); modificar()" [disabled]="!esSoloLectura()">
+          <span class="ico">📝</span>
+          <span>Modificar</span>
+        </button>
+
+        <button type="button" class="tool-btn" (click)="$event.stopPropagation(); duplicar()" [disabled]="!esSoloLectura()">
+          <span class="ico">📑</span>
+          <span>Duplicar</span>
+        </button>
+
+        <button type="button" class="tool-btn" (click)="$event.stopPropagation(); abrirTransferir()" [disabled]="!esSoloLectura() || !estaAprobado()">
+          <span class="ico">⇄</span>
+          <span>Transferer</span>
+        </button>
+
+        <button type="button" class="tool-btn" (click)="abrirBuscar()" [disabled]="!esSoloLectura()">
+          <span class="ico">🔍</span>
+          <span>Buscar</span>
+        </button>
+
+        <button type="button" class="tool-btn" (click)="eliminar()" [disabled]="!esSoloLectura() || !ficha().id || estaAprobado()">
+          <span class="ico">🗑️</span>
+          <span>Eliminar</span>
+        </button>
+
+        <button type="button" class="tool-btn" (click)="cancelar()" [disabled]="esSoloLectura()">
+          <span class="ico">⏹️</span>
+          <span>Cancel</span>
+        </button>
+      </div>
+
+      <div class="toolbar-bottom">
+        <button type="button" class="tool-btn" (click)="salir()" [disabled]="!esSoloLectura()">
+          <span class="ico">🚪</span>
+          <span>Salir</span>
+        </button>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Ventana de Confirmación Microsoft Visual FoxPro (Eliminar / Aprobar) -->
+  @if (confirmacionFoxPro()) {
+    <div class="modal-backdrop">
+      <div
+        class="vfp-confirm-box"
+        [style.left.px]="confirmPosX()"
+        [style.top.px]="confirmPosY()"
+      >
+        <div class="vfp-confirm-titlebar" (mousedown)="iniciarArrastre($event, 'confirm')">
+          <span>Microsoft Visual FoxPro</span>
+          <button type="button" class="vfp-confirm-close" (click)="confirmacionFoxPro.set(null)">✕</button>
+        </div>
+        <div class="vfp-confirm-body">
+          <div class="vfp-question-icon">?</div>
+          <div class="vfp-confirm-text">{{ confirmacionFoxPro()!.mensaje }}</div>
+        </div>
+        <div class="vfp-confirm-footer">
+          <button type="button" class="vfp-btn primary" (click)="aceptarConfirmacionFoxPro()">Aceptar</button>
+          <button type="button" class="vfp-btn" (click)="confirmacionFoxPro.set(null)">Cancelar</button>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- Ventana Emergente DUPLICACION (Movible) -->
+  @if (mostrarModalDuplicar()) {
+    <div class="modal-backdrop">
+      <div
+        class="win-dup-box"
+        [style.left.px]="duplicarPosX()"
+        [style.top.px]="duplicarPosY()"
+      >
+        <div class="win-dup-titlebar" (mousedown)="iniciarArrastre($event, 'duplicar')">
+          <span><span class="dup-ico">🗂️</span> DUPLICACION</span>
+          <button type="button" class="win-dup-close" (click)="mostrarModalDuplicar.set(false)">✕</button>
+        </div>
+        <div class="win-dup-body">
+          <label>Nuevo Codigo:</label>
+          <input
+            type="text"
+            class="win-dup-input"
+            [ngModel]="nuevoCodigoDuplicar()"
+            (ngModelChange)="nuevoCodigoDuplicar.set($event)"
+            (keyup.enter)="confirmarDuplicacion()"
+            autofocus
+          />
+          <div class="win-dup-footer">
+            <button type="button" class="btn-classic" (click)="confirmarDuplicacion()">Aceptar</button>
+            <button type="button" class="btn-classic" (click)="mostrarModalDuplicar.set(false)">Cancelar</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- Ventana Emergente Alerta VSIAF -->
+  @if (alertaVsiaf()) {
+    <div class="modal-backdrop">
+      <div
+        class="win-alert-box"
+        [style.left.px]="alertaPosX()"
+        [style.top.px]="alertaPosY()"
+      >
+        <div class="win-alert-titlebar" (mousedown)="iniciarArrastre($event, 'alerta')">
+          <span>VSIAF</span>
+          <button type="button" class="win-alert-close" (click)="alertaVsiaf.set('')">✕</button>
+        </div>
+        <div class="win-alert-body">
+          <div class="win-alert-icon">✕</div>
+          <div class="win-alert-msg">{{ alertaVsiaf() }}</div>
+        </div>
+        <div class="win-alert-footer">
+          <button type="button" class="win-alert-btn" (click)="alertaVsiaf.set('')">Aceptar</button>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- Modal Búsqueda: "seleccion de criterio" -->
+  @if (mostrarModalBuscar()) {
+    <div class="modal-backdrop">
+      <div
+        class="modal-window buscar-modal"
+        [style.left.px]="buscarPosX()"
+        [style.top.px]="buscarPosY()"
+      >
+        <div class="window-titlebar" (mousedown)="iniciarArrastre($event, 'buscar')">
+          <span>seleccion de criterio</span>
+        </div>
+
+        <div class="modal-content">
+          <div class="buscar-header-row">
+            <span class="buscar-titulo">SELECCION DE CRITERIO DE BUSQUEDA</span>
+            <span class="buscar-ico-folder">📂🔍</span>
+          </div>
+
+          <div class="criterios-grid">
+            <div class="crit-col">
+              <div class="crit-head">Grupo Contable</div>
+              <select [ngModel]="filtros.grupoId" (ngModelChange)="onFiltroGrupoChange($event)">
+                <option value=""></option>
+                @for (g of grupos(); track g.id) {
+                  <option [value]="g.id">{{ g.nombre || g.descrip }}</option>
+                }
+              </select>
+            </div>
+
+            <div class="crit-col">
+              <div class="crit-head">Auxiliar</div>
+              <select [(ngModel)]="filtros.auxiliarId">
+                <option value=""></option>
+                @for (a of auxiliaresBusqueda(); track a.id) {
+                  <option [value]="a.id">{{ $any(a).nomAux || a.nombre || a.descrip }}</option>
+                }
+              </select>
+            </div>
+
+            <div class="crit-col">
+              <div class="crit-head">Oficina</div>
+              <select [ngModel]="filtros.oficinaId" (ngModelChange)="onFiltroOficinaChange($event)">
+                <option value=""></option>
+                @for (o of oficinas(); track o.id) {
+                  <option [value]="o.id">{{ $any(o).nomOfic || o.nombre || o.descrip }}</option>
+                }
+              </select>
+            </div>
+
+            <div class="crit-col">
+              <div class="crit-head">Responsable</div>
+              <select [(ngModel)]="filtros.responsableId">
+                <option value=""></option>
+                @for (r of responsablesBusqueda(); track r.id) {
+                  <option [value]="r.id">{{ $any(r).nomResp || r.nombre }}</option>
+                }
+              </select>
+            </div>
+
+            <div class="crit-col">
+              <div class="crit-head">Código</div>
+              <select [(ngModel)]="filtros.codigo">
+                <option value=""></option>
+                @for (cod of codigosDisponibles(); track cod) {
+                  <option [value]="cod">{{ cod }}</option>
+                }
+              </select>
+            </div>
+
+            <div class="crit-col">
+              <div class="crit-head">Costo</div>
+              <input type="number" [(ngModel)]="filtros.costo" />
+            </div>
+
+            <div class="crit-col">
+              <div class="crit-head">Estado Registro</div>
+              <select [(ngModel)]="filtros.apiEstado">
+                <option value=""></option>
+                <option value="0">ELABORADOS</option>
+                <option value="1">APROBADOS</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="buscar-actions-top">
+            <button type="button" class="tool-btn mini-tool" (click)="limpiarFiltrosBusqueda()">
+              <span class="ico">🧹</span>
+              <span><u>L</u>impiar</span>
+            </button>
+            <button type="button" class="tool-btn mini-tool" (click)="ejecutarBusqueda()">
+              <span class="ico">🔭</span>
+              <span><u>B</u>uscar</span>
+            </button>
+          </div>
+
+          <div class="registros-label">REGISTROS ENCONTRADOS</div>
+
+          <div class="grid-scroll-box">
+            <table class="vsiaf-grid-table">
+              <thead>
+                <tr>
+                  <th style="width: 65px;">UNIDAD</th>
+                  <th style="width: 155px;">CODIGO</th>
+                  <th style="width: 165px;">CODCONT</th>
+                  <th style="width: 155px;">AUXILIAR</th>
+                  <th style="width: 85px;">VIDA UTIL</th>
+                  <th style="width: 165px;">OFICINA</th>
+                  <th style="width: 165px;">RESPONSABLE</th>
+                  <th style="width: 340px;">DESCRIPCION</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (item of resultadosBusqueda(); track item.id) {
+                  <tr
+                    [class.selected]="registroSeleccionadoBusqueda()?.id === item.id"
+                    (click)="registroSeleccionadoBusqueda.set(item)"
+                    (dblclick)="seleccionarDesdeBusqueda(item)"
+                  >
+                    <td>{{ unidadActiva()?.codigo || 'SIS' }}</td>
+                    <td>{{ item.codigo }}</td>
+                    <td>{{ getNombreGrupo(item.grupoId) }}</td>
+                    <td>{{ getNombreAuxiliar(item.auxiliarId) }}</td>
+                    <td class="right">{{ item.vidaUtil | number:'1.2-2' }}</td>
+                    <td>{{ getNombreOficina(item.oficinaId) }}</td>
+                    <td>{{ getNombreResponsable(item.responsableId) }}</td>
+                    <td>{{ item.descrip }}</td>
+                  </tr>
+                }
+                @for (empty of filasVacias(); track empty) {
+                  <tr class="empty-row">
+                    <td>&nbsp;</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+
+          <div class="buscar-footer-btns">
+            <button type="button" class="btn-classic" (click)="aceptarBusqueda()"><u>A</u>ceptar</button>
+            <button type="button" class="btn-classic" (click)="mostrarModalBuscar.set(false)"><u>S</u>alir</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- Modal Transferencia VSIAF -->
+  @if (mostrarModalTransferir()) {
+    <div class="modal-backdrop">
+      <div
+        class="modal-window transfer-modal"
+        [style.left.px]="transferPosX()"
+        [style.top.px]="transferPosY()"
+      >
+        <div class="window-titlebar" (mousedown)="iniciarArrastre($event, 'transfer')">
+          <span>TRANSFERENCIA</span>
+        </div>
+
+        <div class="transfer-subbanner">
+          <h2>TRANSFERENCIA</h2>
+        </div>
+
+        <div class="transfer-body">
+          <div class="transfer-row">
+            <label>Unidad Actual</label>
+            <input
+              class="flex-1"
+              [value]="(unidadActiva()?.codigo || 'SIS') + ' - ' + (unidadActiva()?.nombre || 'CARRERA DE INGENIERIA DE SISTEMAS')"
+              disabled
+            />
+          </div>
+
+          <div class="transfer-row">
+            <label>Oficina Actual</label>
+            <input class="flex-1" [value]="getNombreOficina(ficha().oficinaId)" disabled />
+          </div>
+
+          <div class="transfer-row">
+            <label>Responsable Actual</label>
+            <input class="flex-1" [value]="getNombreResponsable(ficha().responsableId)" disabled />
+          </div>
+
+          <div class="transfer-row">
+            <label>Nueva Unidad</label>
+            <select class="flex-1" [(ngModel)]="transferencia.unidadId" name="transUnidad">
+              @for (u of unidades(); track u.id) {
+                <option [ngValue]="u.id">{{ u.nombre || 'CARRERA DE INGENIERIA DE SISTEMAS' }}</option>
+              }
+            </select>
+          </div>
+
+          <div class="transfer-row">
+            <label>Nueva Oficina</label>
+            <select class="flex-1" [ngModel]="transferencia.oficinaId" (ngModelChange)="onOficinaDestinoChange($event)" name="transOficina">
+              <option [ngValue]="0"></option>
+              @for (o of oficinas(); track o.id) {
+                <option [ngValue]="o.id">{{ $any(o).nomOfic || o.nombre || o.descrip }}</option>
+              }
+            </select>
+          </div>
+
+          <div class="transfer-row">
+            <label>Nuevo Responsable</label>
+            <select class="flex-1" [(ngModel)]="transferencia.responsableId" name="transResp">
+              <option [ngValue]="0"></option>
+              @for (r of responsablesDestino(); track r.id) {
+                <option [ngValue]="r.id">{{ $any(r).nomResp || r.nombre }}</option>
+              }
+            </select>
+          </div>
+
+          <div class="transfer-row">
+            <label>Auxiliar</label>
+            <select class="flex-1" [(ngModel)]="transferencia.auxiliarId" name="transAux">
+              <option [ngValue]="0"></option>
+              @for (a of auxiliares(); track a.id) {
+                <option [ngValue]="a.id">{{ $any(a).nomAux || a.nombre || a.descrip }}</option>
+              }
+            </select>
+          </div>
+
+          <div class="transfer-footer">
+            <button type="button" class="btn-classic" (click)="ejecutarTransferencia()"><u>A</u>ceptar</button>
+            <button type="button" class="btn-classic" (click)="mostrarModalTransferir.set(false)"><u>C</u>ancelar</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  }
+</div>

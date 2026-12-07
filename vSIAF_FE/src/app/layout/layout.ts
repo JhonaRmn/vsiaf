@@ -9,6 +9,7 @@ interface MenuItem {
   /** Índice de la letra subrayada (atajo). */
   mnemonic: number;
   action?: 'logout' | 'respaldos';
+  route?: string; // <-- 1. NUEVO
 }
 
 @Component({
@@ -46,7 +47,7 @@ export class Layout {
   }')`;
 
   protected readonly menu: MenuItem[] = [
-    { label: 'Activos Fijos', mnemonic: 0 },
+    { label: 'Activos Fijos', mnemonic: 0, route: '/activos-fijos' }, // <-- 2. NUEVO
     { label: 'Grupos y Auxiliares', mnemonic: 0 },
     { label: 'Oficinas y Responsables', mnemonic: 0 },
     { label: 'Generar Reportes', mnemonic: 8 },
@@ -74,6 +75,10 @@ export class Layout {
     }
     this.active.set(item.label);
     this.sidebarOpen.set(false);
+
+    if (item.route) { // <-- 3. NUEVO
+      this.router.navigateByUrl(item.route);
+    }
   }
 
   protected logout(): void {

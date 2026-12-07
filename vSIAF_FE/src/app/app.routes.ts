@@ -17,6 +17,11 @@ export const routes: Routes = [
         path: 'home',
         loadChildren: () => import('./features/home/home.routes').then((m) => m.HOME_ROUTES),
       },
+      
+      {
+        path: 'activos-fijos',
+        loadChildren: () => import('./features/activos-fijos/activos-fijos.routes').then(m => m.ACTIVOS_FIJOS_ROUTES),
+      },
     ],
   },
   { path: '**', redirectTo: 'login' },
